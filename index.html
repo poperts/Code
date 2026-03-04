@@ -1,0 +1,2202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PythonDungeon — Write Code. Slay Bugs. Learn Python.</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+<script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<style>
+/* ============================================================
+   ROOT & RESET
+   ============================================================ */
+:root {
+  --bg:       #080c14;
+  --bg2:      #0f1520;
+  --bg3:      #16203a;
+  --amber:    #f0a030;
+  --amber2:   #ffd070;
+  --green:    #00e87a;
+  --green2:   #00ff9d;
+  --red:      #ff3b4e;
+  --red2:     #ff6b7a;
+  --blue:     #4488ff;
+  --purple:   #c044ff;
+  --cyan:     #00e5ff;
+  --gold:     #ffd700;
+  --white:    #e8eaf0;
+  --dim:      #5a6080;
+  --border:   #1e2d4a;
+  --px:       'Press Start 2P', monospace;
+  --mono:     'Share Tech Mono', 'Courier New', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.6;
+  position: relative;
+}
+/* Scanlines overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.07) 2px,
+    rgba(0,0,0,0.07) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+button {
+  font-family: var(--mono);
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.12s ease;
+}
+button:active { transform: scale(0.97); }
+code { 
+  font-family: var(--mono);
+  color: var(--cyan);
+  background: rgba(0,229,255,0.1);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+pre { font-family: var(--mono); }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ============================================================
+   SCREENS
+   ============================================================ */
+.screen {
+  position: fixed; inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.screen.active { display: flex; }
+
+/* ── LOADING ── */
+#screen-loading {
+  background: var(--bg);
+  gap: 30px;
+}
+.load-title {
+  font-family: var(--px);
+  font-size: clamp(10px, 2.5vw, 20px);
+  color: var(--amber);
+  text-align: center;
+  text-shadow: 0 0 20px var(--amber);
+  letter-spacing: 4px;
+}
+.load-bar-wrap {
+  width: min(400px, 80vw);
+  height: 20px;
+  background: var(--bg2);
+  border: 2px solid var(--amber);
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 0 10px rgba(240,160,48,0.4);
+}
+.load-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--amber2));
+  width: 0%;
+  transition: width 0.4s ease;
+  box-shadow: 0 0 8px var(--amber);
+}
+.load-msg {
+  color: var(--amber);
+  opacity: 0.7;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ── TITLE ── */
+#screen-title {
+  background: radial-gradient(ellipse at center, #0f1a2e 0%, var(--bg) 70%);
+  gap: 24px;
+}
+.title-art {
+  font-family: var(--px);
+  font-size: clamp(9px, 2.2vw, 18px);
+  text-align: center;
+  line-height: 2.2;
+  color: var(--amber);
+  text-shadow: 0 0 30px var(--amber), 0 0 60px rgba(240,160,48,0.3);
+  letter-spacing: 3px;
+  animation: titlePulse 3s ease-in-out infinite;
+}
+@keyframes titlePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+.title-sub {
+  color: var(--dim);
+  font-size: 13px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+.title-tagline {
+  color: var(--green);
+  font-size: 12px;
+  opacity: 0.8;
+}
+.btn-start {
+  font-family: var(--px);
+  font-size: clamp(8px, 1.5vw, 11px);
+  padding: 14px 36px;
+  background: transparent;
+  border: 2px solid var(--amber);
+  color: var(--amber);
+  letter-spacing: 3px;
+  margin-top: 10px;
+  animation: blink 1.2s step-end infinite;
+  box-shadow: 0 0 16px rgba(240,160,48,0.3);
+}
+.btn-start:hover {
+  background: rgba(240,160,48,0.15);
+  box-shadow: 0 0 25px rgba(240,160,48,0.5);
+  animation: none;
+}
+@keyframes blink { 0%, 100% { opacity:1 } 50% { opacity:0.3 } }
+
+/* ── CLASS SELECT ── */
+#screen-classselect {
+  background: var(--bg);
+  gap: 20px;
+  padding: 20px;
+}
+.cs-title {
+  font-family: var(--px);
+  font-size: clamp(9px, 1.8vw, 14px);
+  color: var(--amber);
+  text-align: center;
+  letter-spacing: 3px;
+}
+.cs-subtitle {
+  color: var(--dim);
+  font-size: 12px;
+  text-align: center;
+}
+.class-cards {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 900px;
+}
+.class-card {
+  width: 220px;
+  background: var(--bg2);
+  border: 2px solid var(--border);
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+.class-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, transparent 0%, rgba(255,255,255,0.02) 100%);
+}
+.class-card:hover {
+  border-color: var(--amber);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(240,160,48,0.2);
+}
+.class-card:hover .class-emoji { transform: scale(1.15); }
+.class-emoji {
+  font-size: 42px;
+  display: block;
+  text-align: center;
+  margin-bottom: 10px;
+  transition: transform 0.15s ease;
+}
+.class-name {
+  font-family: var(--px);
+  font-size: 10px;
+  color: var(--amber);
+  text-align: center;
+  margin-bottom: 8px;
+  letter-spacing: 2px;
+}
+.class-desc {
+  font-size: 11px;
+  color: var(--white);
+  opacity: 0.8;
+  text-align: center;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.class-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.class-stat {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+}
+.class-stat span:first-child { color: var(--dim); }
+.class-stat span:last-child { color: var(--green); }
+
+/* ── MAIN GAME ── */
+#screen-game {
+  display: none;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+#screen-game.active { display: flex; }
+
+/* HUD */
+#hud {
+  background: var(--bg2);
+  border-bottom: 2px solid var(--border);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+.hud-name {
+  font-family: var(--px);
+  font-size: 9px;
+  color: var(--amber);
+  letter-spacing: 2px;
+}
+.hud-sep { color: var(--border); }
+.hud-stat {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.hud-stat .label { color: var(--dim); font-size: 10px; }
+.hud-stat .val { font-weight: bold; }
+.hud-stat .val.hp { color: var(--green); }
+.hud-stat .val.xp { color: var(--purple); }
+.hud-stat .val.gold { color: var(--gold); }
+.hud-stat .val.floor { color: var(--cyan); }
+.hud-bar-wrap {
+  width: 80px; height: 8px;
+  background: var(--bg3);
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.hud-bar { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+.hud-bar.hp { background: var(--green); box-shadow: 0 0 4px var(--green); }
+.hud-bar.xp { background: var(--purple); box-shadow: 0 0 4px var(--purple); }
+#hud-items { margin-left: auto; display: flex; gap: 6px; }
+.item-chip {
+  font-size: 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 2px;
+  cursor: pointer;
+  color: var(--white);
+}
+.item-chip:hover { border-color: var(--amber); color: var(--amber); }
+
+/* Game body */
+#game-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Content area */
+#content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+/* Log panel */
+#log-panel {
+  width: 260px;
+  background: var(--bg2);
+  border-left: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.log-header {
+  font-family: var(--px);
+  font-size: 8px;
+  color: var(--dim);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: 2px;
+}
+#log-entries {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.log-entry {
+  font-size: 10px;
+  padding: 4px 6px;
+  border-radius: 2px;
+  border-left: 2px solid transparent;
+  opacity: 0;
+  animation: fadeIn 0.3s forwards;
+  word-break: break-word;
+}
+@keyframes fadeIn { to { opacity: 1; } }
+.log-entry.success { color: var(--green); border-color: var(--green); }
+.log-entry.fail { color: var(--red2); border-color: var(--red); }
+.log-entry.loot { color: var(--gold); border-color: var(--gold); }
+.log-entry.lvl { color: var(--purple); border-color: var(--purple); }
+.log-entry.item { color: var(--cyan); border-color: var(--cyan); }
+.log-entry.sys { color: var(--dim); }
+.log-entry.dmg { color: var(--red2); border-color: var(--red); }
+
+/* ============================================================
+   DUNGEON MAP
+   ============================================================ */
+.dungeon-wrap { max-width: 680px; margin: 0 auto; }
+.floor-banner {
+  font-family: var(--px);
+  font-size: clamp(9px, 1.8vw, 13px);
+  color: var(--amber);
+  text-align: center;
+  letter-spacing: 4px;
+  margin-bottom: 6px;
+  text-shadow: 0 0 15px rgba(240,160,48,0.5);
+}
+.floor-lore {
+  text-align: center;
+  color: var(--dim);
+  font-size: 11px;
+  margin-bottom: 20px;
+  font-style: italic;
+}
+.key-indicator {
+  text-align: center;
+  margin-bottom: 16px;
+  font-size: 12px;
+}
+.key-pip {
+  display: inline-block;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--dim);
+  margin: 0 3px;
+  vertical-align: middle;
+  transition: all 0.3s ease;
+}
+.key-pip.earned {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 8px var(--gold);
+}
+.rooms-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.room-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.room-card {
+  flex: 1;
+  background: var(--bg2);
+  border: 2px solid var(--border);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  position: relative;
+  min-height: 64px;
+}
+.room-card:hover:not(.cleared):not(.locked) {
+  border-color: var(--amber);
+  background: var(--bg3);
+  transform: translateX(3px);
+}
+.room-card.cleared {
+  opacity: 0.45;
+  cursor: default;
+  border-color: var(--border);
+}
+.room-card.cleared::after {
+  content: '✓';
+  position: absolute;
+  right: 12px;
+  top: 50%; transform: translateY(-50%);
+  color: var(--green);
+  font-size: 16px;
+}
+.room-card.locked {
+  opacity: 0.35;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.room-icon { font-size: 28px; flex-shrink: 0; }
+.room-info { flex: 1; }
+.room-type-label {
+  font-family: var(--px);
+  font-size: 8px;
+  letter-spacing: 2px;
+  margin-bottom: 3px;
+}
+.room-type-label.combat { color: var(--red2); }
+.room-type-label.treasure { color: var(--gold); }
+.room-type-label.rest { color: var(--green); }
+.room-type-label.shop { color: var(--cyan); }
+.room-type-label.exit { color: var(--amber); }
+.room-type-label.boss { color: var(--purple); }
+.room-desc { font-size: 11px; color: var(--dim); }
+.room-reward { font-size: 10px; color: var(--amber); margin-top: 2px; }
+
+/* ============================================================
+   COMBAT
+   ============================================================ */
+.combat-wrap { max-width: 780px; margin: 0 auto; }
+.enemy-card {
+  background: var(--bg2);
+  border: 2px solid var(--red);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 0 20px rgba(255,59,78,0.15);
+  animation: slideDown 0.3s ease;
+}
+@keyframes slideDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+.enemy-emoji-big { font-size: 52px; flex-shrink: 0; }
+.enemy-name-big {
+  font-family: var(--px);
+  font-size: clamp(8px, 1.5vw, 11px);
+  color: var(--red2);
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+.enemy-tier-badge {
+  display: inline-block;
+  font-size: 9px;
+  padding: 2px 8px;
+  background: rgba(255,59,78,0.15);
+  border: 1px solid var(--red);
+  color: var(--red2);
+  margin-bottom: 6px;
+}
+.enemy-quote {
+  font-size: 11px;
+  color: var(--dim);
+  font-style: italic;
+}
+.challenge-card {
+  background: var(--bg2);
+  border: 2px solid var(--border);
+  padding: 16px 20px;
+  margin-bottom: 14px;
+  animation: slideDown 0.3s ease 0.1s both;
+}
+.challenge-title-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.challenge-badge {
+  font-family: var(--px);
+  font-size: 8px;
+  padding: 3px 10px;
+  background: rgba(240,160,48,0.15);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  letter-spacing: 2px;
+}
+.challenge-title-text {
+  font-family: var(--px);
+  font-size: 10px;
+  color: var(--white);
+}
+.challenge-desc {
+  font-size: 13px;
+  color: var(--white);
+  line-height: 1.8;
+}
+.challenge-desc pre {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 3px;
+  margin: 8px 0;
+  color: var(--cyan);
+  overflow-x: auto;
+  font-size: 12px;
+}
+.hint-box {
+  margin-top: 12px;
+  background: rgba(0,229,255,0.06);
+  border: 1px solid rgba(0,229,255,0.2);
+  padding: 10px 14px;
+  border-radius: 3px;
+  display: none;
+}
+.hint-box.visible { display: block; }
+.hint-box pre {
+  color: var(--cyan);
+  font-size: 11px;
+  margin-top: 6px;
+  white-space: pre-wrap;
+}
+.hint-label {
+  font-size: 10px;
+  color: var(--cyan);
+  font-family: var(--px);
+  letter-spacing: 1px;
+}
+.editor-wrap {
+  border: 2px solid var(--border);
+  margin-bottom: 10px;
+  animation: slideDown 0.3s ease 0.2s both;
+  position: relative;
+}
+.editor-header {
+  background: var(--bg3);
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.editor-dot { width:10px; height:10px; border-radius:50%; }
+.editor-dot.r { background:#ff5f57; }
+.editor-dot.y { background:#febc2e; }
+.editor-dot.g { background:#28c840; }
+.editor-filename { margin-left:8px; font-size:11px; color:var(--dim); }
+.CodeMirror {
+  font-family: var(--mono) !important;
+  font-size: 13px !important;
+  height: auto !important;
+  min-height: 120px;
+  max-height: 280px;
+  background: var(--bg) !important;
+}
+.CodeMirror-scroll { min-height: 120px; max-height: 280px; }
+.output-panel {
+  background: #000;
+  border: 2px solid var(--border);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  min-height: 44px;
+  font-size: 12px;
+  font-family: var(--mono);
+}
+.output-panel .out-label {
+  color: var(--dim);
+  font-size: 10px;
+  margin-bottom: 4px;
+}
+.output-panel .out-text { color: var(--green2); white-space: pre-wrap; word-break: break-all; }
+.output-panel .out-error { color: var(--red2); white-space: pre-wrap; word-break: break-all; }
+.output-panel.success-flash { 
+  border-color: var(--green);
+  box-shadow: 0 0 16px rgba(0,232,122,0.3);
+  animation: successFlash 0.5s ease;
+}
+.output-panel.fail-flash {
+  border-color: var(--red);
+  box-shadow: 0 0 16px rgba(255,59,78,0.3);
+  animation: failFlash 0.5s ease;
+}
+@keyframes successFlash { 0%,100% {} 50% { background: rgba(0,232,122,0.05); } }
+@keyframes failFlash    { 0%,100% {} 50% { background: rgba(255,59,78,0.08); } }
+.combat-btns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  animation: slideDown 0.3s ease 0.25s both;
+}
+.btn-run {
+  flex: 1;
+  min-width: 100px;
+  padding: 12px 16px;
+  background: rgba(68,136,255,0.15);
+  border: 2px solid var(--blue);
+  color: var(--blue);
+  font-family: var(--px);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+.btn-run:hover { background: rgba(68,136,255,0.25); box-shadow: 0 0 12px rgba(68,136,255,0.3); }
+.btn-hint {
+  flex: 1;
+  min-width: 100px;
+  padding: 12px 16px;
+  background: rgba(0,229,255,0.1);
+  border: 2px solid var(--cyan);
+  color: var(--cyan);
+  font-family: var(--px);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+.btn-hint:hover { background: rgba(0,229,255,0.2); box-shadow: 0 0 12px rgba(0,229,255,0.3); }
+.btn-hint:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-submit {
+  flex: 2;
+  min-width: 140px;
+  padding: 12px 20px;
+  background: rgba(0,232,122,0.15);
+  border: 2px solid var(--green);
+  color: var(--green);
+  font-family: var(--px);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+.btn-submit:hover { background: rgba(0,232,122,0.28); box-shadow: 0 0 14px rgba(0,232,122,0.4); }
+.attempts-bar {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--dim);
+  text-align: right;
+}
+.attempts-bar span { color: var(--red2); font-weight: bold; }
+
+/* ============================================================
+   NON-COMBAT ROOMS
+   ============================================================ */
+.room-screen { max-width: 560px; margin: 0 auto; text-align: center; }
+.room-screen-icon { font-size: 64px; margin-bottom: 16px; }
+.room-screen-title {
+  font-family: var(--px);
+  font-size: clamp(9px, 1.8vw, 13px);
+  color: var(--amber);
+  letter-spacing: 3px;
+  margin-bottom: 10px;
+}
+.room-screen-desc {
+  color: var(--white);
+  font-size: 13px;
+  line-height: 1.8;
+  opacity: 0.85;
+  margin-bottom: 20px;
+}
+.room-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn-action {
+  padding: 12px 24px;
+  background: var(--bg2);
+  border: 2px solid var(--amber);
+  color: var(--amber);
+  font-family: var(--px);
+  font-size: 9px;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+.btn-action:hover { background: rgba(240,160,48,0.15); box-shadow: 0 0 14px rgba(240,160,48,0.3); }
+.btn-action.secondary { border-color: var(--dim); color: var(--dim); }
+.btn-action.secondary:hover { border-color: var(--white); color: var(--white); background: none; box-shadow: none; }
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.shop-item {
+  background: var(--bg2);
+  border: 2px solid var(--border);
+  padding: 14px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.shop-item:hover:not(.cant-afford) {
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0,229,255,0.2);
+}
+.shop-item.cant-afford { opacity: 0.4; cursor: not-allowed; }
+.shop-item-name { font-size: 13px; color: var(--white); margin-bottom: 4px; }
+.shop-item-desc { font-size: 11px; color: var(--dim); margin-bottom: 8px; }
+.shop-item-price { font-size: 12px; color: var(--gold); }
+
+/* ============================================================
+   BOSS INTRO
+   ============================================================ */
+.boss-intro { max-width: 600px; margin: 0 auto; text-align: center; }
+.boss-emoji-huge {
+  font-size: 80px;
+  display: block;
+  margin-bottom: 16px;
+  animation: bossEntrance 1s ease;
+}
+@keyframes bossEntrance {
+  from { font-size: 20px; opacity: 0; }
+  to { font-size: 80px; opacity: 1; }
+}
+.boss-title {
+  font-family: var(--px);
+  font-size: clamp(10px, 2vw, 16px);
+  color: var(--purple);
+  letter-spacing: 4px;
+  text-shadow: 0 0 20px var(--purple);
+  margin-bottom: 10px;
+}
+.boss-lore {
+  color: var(--white);
+  opacity: 0.8;
+  font-size: 13px;
+  line-height: 1.8;
+  margin-bottom: 20px;
+}
+.btn-fight {
+  padding: 14px 40px;
+  background: rgba(192,68,255,0.15);
+  border: 2px solid var(--purple);
+  color: var(--purple);
+  font-family: var(--px);
+  font-size: 10px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(192,68,255,0.2);
+}
+.btn-fight:hover { background: rgba(192,68,255,0.3); box-shadow: 0 0 30px rgba(192,68,255,0.4); }
+
+/* ============================================================
+   FLOOR COMPLETE
+   ============================================================ */
+.floor-complete { max-width: 500px; margin: 0 auto; text-align: center; }
+.fc-title {
+  font-family: var(--px);
+  font-size: clamp(9px, 1.8vw, 14px);
+  color: var(--green);
+  letter-spacing: 3px;
+  text-shadow: 0 0 15px var(--green);
+  margin-bottom: 16px;
+}
+.fc-stats {
+  background: var(--bg2);
+  border: 2px solid var(--green);
+  padding: 16px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.fc-stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.fc-stat-row:last-child { border-bottom: none; }
+.fc-stat-row .lbl { color: var(--dim); }
+.fc-stat-row .val { color: var(--amber); }
+.lesson-box {
+  background: rgba(0,229,255,0.05);
+  border: 1px solid rgba(0,229,255,0.2);
+  padding: 14px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.lesson-label {
+  font-family: var(--px);
+  font-size: 8px;
+  color: var(--cyan);
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+.lesson-text { font-size: 12px; color: var(--white); line-height: 1.7; opacity: 0.9; }
+
+/* ── DEATH ── */
+#screen-death {
+  background: radial-gradient(ellipse at center, #1a0008 0%, var(--bg) 65%);
+  gap: 20px;
+  padding: 20px;
+}
+.death-skull {
+  font-size: 72px;
+  animation: deathShake 0.5s ease;
+}
+@keyframes deathShake {
+  0%,100% { transform: rotate(0deg); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+.death-title {
+  font-family: var(--px);
+  font-size: clamp(10px, 2.5vw, 20px);
+  color: var(--red);
+  letter-spacing: 4px;
+  text-shadow: 0 0 25px var(--red);
+  text-align: center;
+}
+.death-msg { color: var(--red2); text-align: center; font-size: 13px; opacity: 0.8; }
+.death-stats {
+  background: var(--bg2);
+  border: 2px solid var(--red);
+  padding: 16px 24px;
+  max-width: 380px;
+  width: 100%;
+  box-shadow: 0 0 20px rgba(255,59,78,0.2);
+}
+.death-stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,59,78,0.15);
+  font-size: 12px;
+}
+.death-stat-row:last-child { border-bottom: none; }
+.death-stat-row .lbl { color: var(--dim); }
+.death-stat-row .val { color: var(--red2); }
+.btn-restart {
+  font-family: var(--px);
+  font-size: 10px;
+  padding: 13px 32px;
+  background: transparent;
+  border: 2px solid var(--red);
+  color: var(--red);
+  letter-spacing: 3px;
+  cursor: pointer;
+}
+.btn-restart:hover { background: rgba(255,59,78,0.15); box-shadow: 0 0 16px rgba(255,59,78,0.4); }
+
+/* ── VICTORY ── */
+#screen-victory {
+  background: radial-gradient(ellipse at center, #0a1a0a 0%, var(--bg) 65%);
+  gap: 20px;
+  padding: 20px;
+}
+.victory-crown { font-size: 72px; animation: spin 2s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.1); } to { transform: rotate(360deg) scale(1); } }
+.victory-title {
+  font-family: var(--px);
+  font-size: clamp(10px, 2.5vw, 18px);
+  color: var(--gold);
+  letter-spacing: 4px;
+  text-shadow: 0 0 25px var(--gold);
+  text-align: center;
+}
+.victory-sub { color: var(--green); text-align: center; font-size: 13px; }
+
+/* ============================================================
+   NOTIFICATIONS
+   ============================================================ */
+#notif-wrap {
+  position: fixed;
+  top: 60px; right: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.notif {
+  font-family: var(--px);
+  font-size: 9px;
+  padding: 10px 16px;
+  border: 2px solid;
+  letter-spacing: 2px;
+  animation: notifSlide 0.3s ease, notifFade 0.4s ease 2.2s forwards;
+  pointer-events: none;
+}
+@keyframes notifSlide { from { opacity:0; transform: translateX(20px); } }
+@keyframes notifFade  { to { opacity:0; transform: translateX(10px); } }
+.notif.lvl { background: rgba(192,68,255,0.2); border-color: var(--purple); color: var(--purple); }
+.notif.dmg { background: rgba(255,59,78,0.15); border-color: var(--red); color: var(--red2); }
+.notif.heal-n { background: rgba(0,232,122,0.15); border-color: var(--green); color: var(--green); }
+.notif.xp-n { background: rgba(192,68,255,0.12); border-color: var(--purple); color: var(--purple); }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 700px) {
+  #log-panel { display: none; }
+  .combat-wrap, .dungeon-wrap { max-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ LOADING ═══════════ -->
+<div id="screen-loading" class="screen active">
+  <div class="load-title">⚔ PYTHON DUNGEON ⚔</div>
+  <div class="load-bar-wrap"><div class="load-bar" id="load-bar"></div></div>
+  <div class="load-msg" id="load-msg">Summoning the Python runtime...</div>
+</div>
+
+<!-- ═══════════ TITLE ═══════════ -->
+<div id="screen-title" class="screen">
+  <div class="title-art">⚔ PYTHON DUNGEON ⚔</div>
+  <div class="title-sub">A Roguelike for Learning Python</div>
+  <div class="title-tagline">Write Code. Slay Bugs. Survive.</div>
+  <button class="btn-start" onclick="showClassSelect()">▶ BEGIN ADVENTURE</button>
+  <div style="color:var(--dim);font-size:10px;text-align:center;max-width:380px;line-height:1.8;margin-top:16px;">
+    10 floors · 27 Python challenges · Real code execution<br>
+    Permadeath — every run is a new lesson
+  </div>
+</div>
+
+<!-- ═══════════ CLASS SELECT ═══════════ -->
+<div id="screen-classselect" class="screen">
+  <div class="cs-title">CHOOSE YOUR CLASS</div>
+  <div class="cs-subtitle">Your choice shapes how you survive the dungeon</div>
+  <div class="class-cards" id="class-cards"></div>
+  <div style="color:var(--dim);font-size:10px;margin-top:8px;">← click a class to begin →</div>
+</div>
+
+<!-- ═══════════ GAME ═══════════ -->
+<div id="screen-game" class="screen">
+  <div id="hud">
+    <span class="hud-name" id="hud-name">HERO</span>
+    <span class="hud-sep">|</span>
+    <div class="hud-stat">
+      <span class="label">HP</span>
+      <div class="hud-bar-wrap"><div class="hud-bar hp" id="hud-hp-bar"></div></div>
+      <span class="val hp" id="hud-hp">100/100</span>
+    </div>
+    <span class="hud-sep">|</span>
+    <div class="hud-stat">
+      <span class="label">LVL</span>
+      <span class="val" id="hud-lvl" style="color:var(--amber)">1</span>
+    </div>
+    <div class="hud-stat">
+      <span class="label">XP</span>
+      <div class="hud-bar-wrap"><div class="hud-bar xp" id="hud-xp-bar"></div></div>
+      <span class="val xp" id="hud-xp">0</span>
+    </div>
+    <span class="hud-sep">|</span>
+    <div class="hud-stat">
+      <span class="label">FLOOR</span>
+      <span class="val floor" id="hud-floor">1</span>
+    </div>
+    <div class="hud-stat">
+      <span class="label">GOLD</span>
+      <span class="val gold" id="hud-gold">0</span>
+    </div>
+    <div id="hud-items"></div>
+  </div>
+  <div id="game-body">
+    <div id="content"></div>
+    <div id="log-panel">
+      <div class="log-header">// ADVENTURE LOG</div>
+      <div id="log-entries"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ DEATH ═══════════ -->
+<div id="screen-death" class="screen">
+  <div class="death-skull">💀</div>
+  <div class="death-title">YOU HAVE FALLEN</div>
+  <div class="death-msg" id="death-msg">The dungeon claims another hero.</div>
+  <div class="death-stats" id="death-stats"></div>
+  <button class="btn-restart" onclick="showTitle()">↩ TRY AGAIN</button>
+</div>
+
+<!-- ═══════════ VICTORY ═══════════ -->
+<div id="screen-victory" class="screen">
+  <div class="victory-crown">👑</div>
+  <div class="victory-title">PYTHON MASTER!</div>
+  <div class="victory-sub">You conquered the dungeon and all its bugs!</div>
+  <div class="death-stats" id="victory-stats" style="border-color:var(--gold);box-shadow:0 0 20px rgba(255,215,0,0.2)"></div>
+  <button class="btn-restart" style="border-color:var(--gold);color:var(--gold)" onclick="showTitle()">↩ PLAY AGAIN</button>
+</div>
+
+<!-- Notification container -->
+<div id="notif-wrap"></div>
+
+<script>
+// ============================================================
+// ░░░░░░░░░░  DATA  ░░░░░░░░░░
+// ============================================================
+
+const CLASSES = {
+  warrior: {
+    id: 'warrior', name: 'Warrior', emoji: '⚔️',
+    desc: 'Tough fighter with high HP. Starts with a Health Potion and 1 free hint per floor.',
+    hp: 120, hintsPerFloor: 1,
+    startItems: ['potion'],
+    xpMult: 1.0,
+    stats: { 'Max HP': '120', 'Hints/Floor': '1', 'Start Items': '🧪×1', 'Bonus': 'Tanky' }
+  },
+  wizard: {
+    id: 'wizard', name: 'Wizard', emoji: '🔮',
+    desc: 'Scholar of the arcane. Lower HP but 3 hints per floor and +25% XP bonus.',
+    hp: 80, hintsPerFloor: 3,
+    startItems: ['hint', 'hint'],
+    xpMult: 1.25,
+    stats: { 'Max HP': '80', 'Hints/Floor': '3', 'Start Items': '📜×2', 'Bonus': '+25% XP' }
+  },
+  rogue: {
+    id: 'rogue', name: 'Rogue', emoji: '🗡️',
+    desc: 'Cunning survivor. Balanced HP, no free hints, but 1 free skip per floor.',
+    hp: 100, hintsPerFloor: 0,
+    startItems: ['skip'],
+    xpMult: 1.0,
+    stats: { 'Max HP': '100', 'Hints/Floor': '0', 'Start Items': '🪨×1', 'Bonus': '1 Skip/floor' }
+  }
+};
+
+const SHOP_ITEMS = [
+  { id: 'potion', name: '🧪 Health Potion', desc: 'Restore 35 HP', cost: 35 },
+  { id: 'hint',   name: '📜 Hint Scroll',   desc: 'Reveal a hint (1 use)', cost: 45 },
+  { id: 'skip',   name: '🪨 Skip Stone',    desc: 'Skip combat, no reward', cost: 70 },
+  { id: 'shield', name: '🛡️ Shield Rune',   desc: 'Block next damage hit', cost: 60 },
+  { id: 'tome',   name: '📚 XP Tome',       desc: 'Gain 60 XP instantly', cost: 50 },
+];
+
+const CHALLENGES = [
+  // ── TIER 1 · Variables & Print ──────────────────────────
+  { id:'v1', tier:1, enemy:'Variable Imp', emoji:'👿',
+    quote:'"Variables? I feast on the undefined!"',
+    title:'Name Your Sword',
+    task:'Create a variable called <code>sword</code> and set it to <code>"Excalibur"</code>. Then <code>print()</code> it.',
+    starter:'# Create a variable and print it\n',
+    check: o => o.trim() === 'Excalibur',
+    hint:'Variables store values:\n  sword = "Excalibur"\nStrings need quotes.\nThen: print(sword)',
+    xp:22, gold:10 },
+
+  { id:'v2', tier:1, enemy:'Arithmetic Sprite', emoji:'🔢',
+    quote:'"Your math is embarrassingly weak!"',
+    title:'Calculate the Damage',
+    task:'Print the result of <code>15 * 8 - 20</code>.',
+    starter:'# Print the result of 15 * 8 - 20\n',
+    check: o => o.trim() === '100',
+    hint:'Just put the expression inside print():\nprint(15 * 8 - 20)\n* means multiply, follows PEMDAS',
+    xp:22, gold:10 },
+
+  { id:'v3', tier:1, enemy:'SyntaxError Shade', emoji:'💀',
+    quote:'"Even your print() is BROKEN, mortal!"',
+    title:'🐛 BUG FIX: Broken Spell',
+    task:'Fix this broken code so it prints <code>Hello, Adventurer!</code><pre>prnt("Hello, Adventurer!")</pre>',
+    starter:'prnt("Hello, Adventurer!")',
+    check: o => o.trim() === 'Hello, Adventurer!',
+    hint:'The function is print() not prnt()\nLook closely — it\'s a typo!',
+    xp:25, gold:12 },
+
+  // ── TIER 2 · Strings ─────────────────────────────────────
+  { id:'s1', tier:2, enemy:'String Serpent', emoji:'🐍',
+    quote:'"Uppercase, lowercase — your words are MINE!"',
+    title:'The Uppercase Incantation',
+    task:'Given <code>spell = "fireball"</code>, print it in ALL CAPS.',
+    starter:'spell = "fireball"\n# Print spell in uppercase\n',
+    check: o => o.trim() === 'FIREBALL',
+    hint:'Strings have methods!\nspell.upper() converts to uppercase.\nprint(spell.upper())',
+    xp:28, gold:14 },
+
+  { id:'s2', tier:2, enemy:'Length Leech', emoji:'📏',
+    quote:'"How long is your power? Too SHORT!"',
+    title:'Measure the Rune',
+    task:'Print the number of characters in <code>"Pythonicus"</code>.',
+    starter:'# print the length of "Pythonicus"\n',
+    check: o => o.trim() === '10',
+    hint:'len(text) counts characters.\nlen("hello") = 5\nprint(len("Pythonicus"))',
+    xp:28, gold:14 },
+
+  { id:'s3', tier:2, enemy:'f-String Phantom', emoji:'👻',
+    quote:'"Formatting? I shall haunt your output!"',
+    title:'The Name Scroll',
+    task:'Given <code>hero = "Luna"</code> and <code>level = 5</code>, print:<br><code>Hero Luna is level 5</code>',
+    starter:'hero = "Luna"\nlevel = 5\n# Use an f-string to print the message\n',
+    check: o => o.trim() === 'Hero Luna is level 5',
+    hint:'f-strings embed variables:\nprint(f"Hero {hero} is level {level}")\nNote the f before the quote!',
+    xp:32, gold:16 },
+
+  { id:'s4', tier:2, enemy:'Concatenation Creeper', emoji:'🔗',
+    quote:'"You cannot JOIN these strings!"',
+    title:'Combine the Runes',
+    task:'Given <code>first = "Dragon"</code> and <code>last = "Slayer"</code>, print them joined with a space:<br><code>Dragon Slayer</code>',
+    starter:'first = "Dragon"\nlast = "Slayer"\n# Combine and print with a space between\n',
+    check: o => o.trim() === 'Dragon Slayer',
+    hint:'Join strings with +:\nfirst + " " + last\nOr f-string: f"{first} {last}"',
+    xp:32, gold:16 },
+
+  // ── TIER 3 · Conditions ───────────────────────────────────
+  { id:'c1', tier:3, enemy:'If-Else Wraith', emoji:'⚖️',
+    quote:'"Choose a path... or face oblivion!"',
+    title:'The Crossroads',
+    task:'Given <code>hp = 25</code>, print <code>Danger!</code> if hp is less than 50, otherwise print <code>Safe</code>.',
+    starter:'hp = 25\n# Write your if/else\n',
+    check: o => o.trim() === 'Danger!',
+    hint:'if condition:\n    print("yes")\nelse:\n    print("no")\n\nCRITICAL: Use 4 spaces of indentation!',
+    xp:36, gold:18 },
+
+  { id:'c2', tier:3, enemy:'Comparison Cobra', emoji:'🐍',
+    quote:'"True or False? Your logic is LIES!"',
+    title:'Power Check',
+    task:'Given <code>power = 75</code>:<br>• Print <code>Weak</code> if power &lt; 30<br>• Print <code>Average</code> if power &lt; 70<br>• Otherwise print <code>Strong</code>',
+    starter:'power = 75\n# Use if / elif / else\n',
+    check: o => o.trim() === 'Strong',
+    hint:'if power < 30:\n    print("Weak")\nelif power < 70:\n    print("Average")\nelse:\n    print("Strong")',
+    xp:36, gold:18 },
+
+  // ── TIER 4 · Lists & Loops ────────────────────────────────
+  { id:'l1', tier:4, enemy:'List Lich', emoji:'📜',
+    quote:'"Your list is EMPTY! Like your courage!"',
+    title:"The Adventurer's Pack",
+    task:'Create <code>pack = ["potion", "rope", "torch"]</code>. Print the LAST item using a negative index.',
+    starter:'pack = ["potion", "rope", "torch"]\n# Print the last item\n',
+    check: o => o.trim() === 'torch',
+    hint:'Lists index from 0:\npack[0] = "potion"\npack[-1] is always the LAST item!\nprint(pack[-1])',
+    xp:40, gold:20 },
+
+  { id:'l2', tier:4, enemy:'Loop Lurker', emoji:'🔄',
+    quote:'"LOOP FOREVER! Mwahahaha!"',
+    title:'The Counting Curse',
+    task:'Use a <code>for</code> loop to print the numbers 1 through 5, each on its own line.',
+    starter:'# for i in range(...):\n',
+    check: o => o.trim() === '1\n2\n3\n4\n5',
+    hint:'for i in range(1, 6):\n    print(i)\n\nrange(1, 6) gives 1,2,3,4,5\n(stops BEFORE the end number)',
+    xp:40, gold:20 },
+
+  { id:'l3', tier:4, enemy:'Iteration Imp', emoji:'🔁',
+    quote:'"I repeat myself! I repeat myself!"',
+    title:'Dungeon Roster',
+    task:'Loop through this list and print each monster:<br><code>monsters = ["Goblin", "Troll", "Dragon"]</code>',
+    starter:'monsters = ["Goblin", "Troll", "Dragon"]\n# Loop and print each monster\n',
+    check: o => o.trim() === 'Goblin\nTroll\nDragon',
+    hint:'for item in list:\n    print(item)\n\nfor monster in monsters:\n    print(monster)',
+    xp:40, gold:20 },
+
+  { id:'l4', tier:4, enemy:'Accumulator Apparition', emoji:'➕',
+    quote:'"You cannot sum what you cannot comprehend!"',
+    title:'Count the Loot',
+    task:'Find the total of <code>loot = [12, 8, 25, 4, 31]</code> and print it.',
+    starter:'loot = [12, 8, 25, 4, 31]\n# Sum and print\n',
+    check: o => o.trim() === '80',
+    hint:'Easy: print(sum(loot))\n\nOr manually:\ntotal = 0\nfor n in loot:\n    total += n\nprint(total)',
+    xp:42, gold:22 },
+
+  // ── TIER 5 · Functions ────────────────────────────────────
+  { id:'f1', tier:5, enemy:'Function Fiend', emoji:'⚡',
+    quote:'"You cannot DEFINE me! I am UNDEFINED!"',
+    title:'The Spell Scroll',
+    task:'Define a function <code>greet(name)</code> that prints <code>Hello, {name}!</code>. Call it with <code>"Warrior"</code>.',
+    starter:'# Define greet(name) and call it\n',
+    check: o => o.trim() === 'Hello, Warrior!',
+    hint:'def greet(name):\n    print(f"Hello, {name}!")\n\ngreet("Warrior")',
+    xp:50, gold:25 },
+
+  { id:'f2', tier:5, enemy:'Return Revenant', emoji:'🔮',
+    quote:'"Return value? You RETURN NOTHING!"',
+    title:'The Damage Calculator',
+    task:'Write <code>calc_damage(base, crit)</code> that <strong>returns</strong> <code>base * crit</code>. Print <code>calc_damage(15, 3)</code>.',
+    starter:'# Write calc_damage and print the result\n',
+    check: o => o.trim() === '45',
+    hint:'def calc_damage(base, crit):\n    return base * crit\n\nprint(calc_damage(15, 3))',
+    xp:50, gold:25 },
+
+  { id:'f3', tier:5, enemy:'Default Demon', emoji:'🎯',
+    quote:'"No default? Then default to CHAOS!"',
+    title:'The Healing Potion',
+    task:'Write <code>heal(amount=20)</code> that returns <code>"Healed {amount} HP"</code>.<br>Print <code>heal()</code> then <code>heal(50)</code>.',
+    starter:'# Write heal() with a default parameter\n',
+    check: o => o.trim() === 'Healed 20 HP\nHealed 50 HP',
+    hint:'def heal(amount=20):\n    return f"Healed {amount} HP"\n\nprint(heal())\nprint(heal(50))',
+    xp:55, gold:28 },
+
+  // ── TIER 6 · Dictionaries ─────────────────────────────────
+  { id:'d1', tier:6, enemy:'Dictionary Dragon', emoji:'🐉',
+    quote:'"Your keys mean NOTHING to me!"',
+    title:'The Character Sheet',
+    task:'Create <code>hero = {"name":"Zara","level":8,"class":"Mage"}</code>. Print <code>hero["class"]</code>.',
+    starter:'# Create the dict and print hero["class"]\n',
+    check: o => o.trim() === 'Mage',
+    hint:'hero = {\n  "name": "Zara",\n  "level": 8,\n  "class": "Mage"\n}\nprint(hero["class"])',
+    xp:60, gold:30 },
+
+  { id:'d2', tier:6, enemy:'Key-Value Kraken', emoji:'🐙',
+    quote:'"Your pairs are hopelessly DISORDERED!"',
+    title:'The Spell Tome',
+    task:'Loop over this dict and print each line as <code>Spell: Damage</code>:<br><code>spells = {"Fireball":50,"Ice":35,"Thunder":70}</code>',
+    starter:'spells = {"Fireball": 50, "Ice": 35, "Thunder": 70}\n# Loop and print each pair\n',
+    check: o => o.trim() === 'Fireball: 50\nIce: 35\nThunder: 70',
+    hint:'for key, value in spells.items():\n    print(f"{key}: {value}")',
+    xp:60, gold:30 },
+
+  { id:'d3', tier:6, enemy:'Update Undead', emoji:'🧟',
+    quote:'"You cannot ADD to what is already DEAD!"',
+    title:'Level Up the Hero',
+    task:"Start with <code>stats = {\"str\": 10, \"dex\": 8}</code>. Add key <code>\"int\": 15</code>, then print the dict.",
+    starter:'stats = {"str": 10, "dex": 8}\n# Add "int": 15 then print stats\n',
+    check: o => o.trim() === "{'str': 10, 'dex': 8, 'int': 15}",
+    hint:'Adding a key:\nstats["int"] = 15\nprint(stats)',
+    xp:60, gold:30 },
+
+  // ── TIER 7 · List Comprehensions ──────────────────────────
+  { id:'lc1', tier:7, enemy:'Comprehension Chimera', emoji:'🦋',
+    quote:'"A loop in ONE LINE? IMPOSSIBLE!"',
+    title:'The Transmutation',
+    task:'Use a list comprehension to make a list of squares of 1–5. Print it: <code>[1, 4, 9, 16, 25]</code>',
+    starter:'# squares = [x**2 for x in ...]\n',
+    check: o => o.trim() === '[1, 4, 9, 16, 25]',
+    hint:'squares = [x**2 for x in range(1, 6)]\nprint(squares)\n\n** means "to the power of"',
+    xp:70, gold:35 },
+
+  { id:'lc2', tier:7, enemy:'Filter Phantom', emoji:'🔍',
+    quote:'"You cannot FILTER what you cannot see!"',
+    title:'Even the Odds',
+    task:'Use a list comprehension to collect only EVEN numbers from 1–10. Print: <code>[2, 4, 6, 8, 10]</code>',
+    starter:'# evens = [x for x in range(1,11) if ...]\n',
+    check: o => o.trim() === '[2, 4, 6, 8, 10]',
+    hint:'[x for x in range(1,11) if x % 2 == 0]\nx % 2 gives the remainder of x / 2\nEven = remainder of 0',
+    xp:70, gold:35 },
+
+  // ── TIER 8 · Classes ──────────────────────────────────────
+  { id:'cl1', tier:8, enemy:'Class Colossus', emoji:'🗿',
+    quote:'"You think you can CREATE? That power belongs to ME!"',
+    title:'The Golem Blueprint',
+    task:'Create a class <code>Warrior</code> with <code>__init__(self, name, hp)</code>. Create a Warrior named <code>"Thor"</code> with hp <code>100</code>. Print <code>warrior.name</code>.',
+    starter:'# Define Warrior class, create an instance, print name\n',
+    check: o => o.trim() === 'Thor',
+    hint:'class Warrior:\n    def __init__(self, name, hp):\n        self.name = name\n        self.hp = hp\n\nw = Warrior("Thor", 100)\nprint(w.name)',
+    xp:80, gold:40 },
+
+  { id:'cl2', tier:8, enemy:'Method Monster', emoji:'🦖',
+    quote:'"Your METHODS are as weak as your resolve!"',
+    title:"The Dragon's Roar",
+    task:'Create class <code>Dragon</code> with <code>name</code> and <code>hp</code>. Add method <code>roar()</code> that prints <code>{name} roars with {hp} fury!</code> Create <code>Dragon("Smaug", 500)</code> and call <code>roar()</code>.',
+    starter:'# Define Dragon class with a roar() method\n',
+    check: o => o.trim() === 'Smaug roars with 500 fury!',
+    hint:'class Dragon:\n    def __init__(self, name, hp):\n        self.name = name\n        self.hp = hp\n    def roar(self):\n        print(f"{self.name} roars with {self.hp} fury!")\n\nd = Dragon("Smaug", 500)\nd.roar()',
+    xp:80, gold:40 },
+
+  // ── BOSSES ────────────────────────────────────────────────
+  { id:'BOSS5', tier:99, boss:true,
+    enemy:'THE GREAT INDENTATION OVERLORD', emoji:'🧙',
+    quote:'"Your functions are UNPARSEABLE! Your logic is CHAOS! PERISH!"',
+    title:'⚡ BOSS CHALLENGE: The Even Oracle',
+    task:'Write a function <code>is_even(n)</code> that returns <code>True</code> if n is even, <code>False</code> otherwise.<br>Print <code>is_even(4)</code> then <code>is_even(7)</code>.',
+    starter:'# Write is_even(n) using % and return\n',
+    check: o => o.trim() === 'True\nFalse',
+    hint:'def is_even(n):\n    return n % 2 == 0\n\nprint(is_even(4))\nprint(is_even(7))\n\nn % 2 gives remainder of n/2\n0 means even, 1 means odd',
+    xp:120, gold:60 },
+
+  { id:'BOSS10', tier:99, boss:true,
+    enemy:'THE ANCIENT BUG — SERPENT OF A THOUSAND ERRORS', emoji:'🐲',
+    quote:'"You have come far, coder... but Python\'s secrets shall DIE with you in this dungeon!"',
+    title:'⚡ FINAL BOSS: The Python Master Trial',
+    task:'Create class <code>Hero</code> with <code>__init__(name, hp)</code> and method <code>battle_cry()</code> that <strong>returns</strong> <code>f"For glory! I am {name} with {hp} HP!"</code>.<br>Create <code>Hero("Python Master", 9999)</code> and print its battle cry.',
+    starter:'# Define Hero class with battle_cry()\n',
+    check: o => o.trim() === 'For glory! I am Python Master with 9999 HP!',
+    hint:'class Hero:\n    def __init__(self, name, hp):\n        self.name = name\n        self.hp = hp\n    def battle_cry(self):\n        return f"For glory! I am {self.name} with {self.hp} HP!"\n\nh = Hero("Python Master", 9999)\nprint(h.battle_cry())',
+    xp:200, gold:100 },
+];
+
+// Floor → [challengeIds]
+const FLOOR_CHALLENGES = {
+  1:  ['v1','v2'],
+  2:  ['v3','s1'],
+  3:  ['s2','s3'],
+  4:  ['s4','c1'],
+  5:  ['c2','l1','BOSS5'],   // boss floor — 3 combat + boss
+  6:  ['l2','l3'],
+  7:  ['l4','f1'],
+  8:  ['f2','f3'],
+  9:  ['d1','d2'],
+  10: ['d3','lc1','BOSS10'], // final boss
+};
+
+// Short lesson summary shown after each floor
+const FLOOR_LESSONS = {
+  1: { topic:'Variables & print()', text:'Variables store data with = (assignment). Strings use quotes. print() displays values. Python is case-sensitive — Print() ≠ print().' },
+  2: { topic:'Strings & String Methods', text:'Strings are text in quotes. str.upper() / str.lower() change case. len(str) returns length. Fix bugs by reading the error message carefully.' },
+  3: { topic:'String Methods & f-strings', text:'f-strings let you embed variables: f"Hello {name}". String concatenation: "a" + "b" = "ab". Strings are immutable — methods return new strings.' },
+  4: { topic:'Conditions', text:'if/elif/else evaluate conditions. Python uses indentation (4 spaces) to define blocks — not braces! Comparison operators: ==, !=, <, >, <=, >=' },
+  5: { topic:'Lists & Indexing', text:'Lists store ordered data: [a, b, c]. Indexing starts at 0. Negative indices count from end: list[-1] = last item. Lists are mutable — you can change them.' },
+  6: { topic:'Loops', text:'for loops iterate: for item in list. range(start, stop) generates numbers (exclusive stop). Accumulate results: total = 0; total += x' },
+  7: { topic:'Functions', text:'def name(params): defines a function. return sends a value back. Parameters pass data in. Without return, a function returns None.' },
+  8: { topic:'Functions & Default Params', text:'Default parameters: def func(x=10). Call without arg → uses default. Call with arg → overrides it. Functions reduce repetition and make code reusable.' },
+  9: { topic:'Dictionaries', text:'Dicts store key-value pairs: {"key": value}. Access with dict["key"]. Add keys: dict["new"] = val. .items() returns (key, value) pairs for looping.' },
+  10: { topic:'The Full Python Toolkit', text:'You\'ve learned variables, strings, conditions, loops, functions, dicts, list comprehensions, and classes! These are the core building blocks of ALL Python programs.' },
+};
+
+// ============================================================
+// ░░░░░░░░░░  GAME STATE  ░░░░░░░░░░
+// ============================================================
+let G = null;
+let pyodide = null;
+let editor = null;
+
+function newGame(cls) {
+  const c = CLASSES[cls];
+  G = {
+    // player
+    name: c.name,
+    class: cls,
+    emoji: c.emoji,
+    hp: c.hp, maxHp: c.hp,
+    xp: 0, level: 1,
+    gold: 15,
+    items: [...c.startItems],
+    hintsPerFloor: c.hintsPerFloor,
+    xpMult: c.xpMult || 1.0,
+    // run stats
+    solved: 0, mistakes: 0, skipped: 0,
+    goldEarned: 0,
+    // floor
+    floor: 1,
+    rooms: [],
+    keys: 0,
+    keysNeeded: 2,
+    // per-floor
+    hintsLeft: c.hintsPerFloor,
+    skipsLeft: cls === 'rogue' ? 1 : 0,
+    // combat
+    currentRoom: null,
+    currentChal: null,
+    combatAttempts: 0,
+    hintShown: false,
+    // misc
+    state: 'dungeon',
+    bossDefeated: false,
+  };
+  G.rooms = genFloor(1);
+  addLog('⚔ A new adventure begins!', 'sys');
+  addLog(`You descend into Floor 1 as a ${c.name}.`, 'sys');
+}
+
+const XP_TABLE = [0, 0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700];
+function xpForLevel(lvl) { return XP_TABLE[Math.min(lvl, XP_TABLE.length-1)] || (2700 + (lvl-10)*600); }
+
+// ============================================================
+// ░░░░░░░░░░  FLOOR GENERATION  ░░░░░░░░░░
+// ============================================================
+function genFloor(n) {
+  const isBoss = (n === 5 || n === 10);
+  const chalIds = FLOOR_CHALLENGES[n] || ['v1','v2'];
+  const bossChalId = chalIds.find(id => id.startsWith('BOSS'));
+  const combatIds = chalIds.filter(id => !id.startsWith('BOSS'));
+
+  const rooms = [];
+
+  // Combat rooms
+  combatIds.forEach(id => {
+    const ch = CHALLENGES.find(c => c.id === id);
+    rooms.push({ type:'combat', cleared:false, chalId:id, enemy:ch.enemy, emoji:ch.emoji });
+  });
+
+  // Misc rooms
+  if (isBoss) {
+    rooms.push({ type:'shop', cleared:false });
+  } else {
+    rooms.push({ type:'rest', cleared:false });
+    rooms.push({ type:'treasure', cleared:false, item: randomTreasure() });
+  }
+
+  // Shuffle non-final rooms
+  shuffle(rooms);
+
+  // Final room
+  if (isBoss) {
+    const bossC = CHALLENGES.find(c => c.id === bossChalId);
+    rooms.push({ type:'boss', cleared:false, chalId:bossChalId, enemy:bossC.enemy, emoji:bossC.emoji });
+  } else {
+    rooms.push({ type:'exit', cleared:false });
+  }
+
+  return rooms;
+}
+
+function randomTreasure() {
+  const pool = ['potion','hint','tome','shield'];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function shuffle(arr) {
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// ============================================================
+// ░░░░░░░░░░  PYODIDE  ░░░░░░░░░░
+// ============================================================
+async function pyRun(code) {
+  if (!pyodide) return { output:'', error:'Python not loaded yet.' };
+  try {
+    let captured = '';
+    pyodide.globals.set('_output_list', []);
+    await pyodide.runPythonAsync(`
+import sys
+from io import StringIO as _StringIO
+_buf = _StringIO()
+sys.stdout = _buf
+try:
+    exec(${JSON.stringify(code)})
+except Exception as _e:
+    import traceback
+    print(traceback.format_exc(), end='')
+_output_val = _buf.getvalue()
+sys.stdout = sys.__stdout__
+`);
+    captured = pyodide.globals.get('_output_val') || '';
+    return { output: captured, error: null };
+  } catch(e) {
+    return { output:'', error: String(e) };
+  }
+}
+
+// ============================================================
+// ░░░░░░░░░░  GAME LOGIC  ░░░░░░░░░░
+// ============================================================
+function gainXP(raw) {
+  const amount = Math.round(raw * G.xpMult);
+  G.xp += amount;
+  showNotif(`+${amount} XP`, 'xp-n');
+  addLog(`+${amount} XP gained`, 'loot');
+  // Level up check
+  while (G.level < 20 && G.xp >= xpForLevel(G.level + 1)) {
+    G.level++;
+    G.maxHp += 15;
+    G.hp = Math.min(G.hp + 20, G.maxHp);
+    if (G.class === 'wizard') G.hintsLeft++;
+    showNotif(`LEVEL UP! → ${G.level}`, 'lvl');
+    addLog(`🌟 LEVEL UP! Now level ${G.level}. Max HP +15, HP +20!`, 'lvl');
+  }
+  updateHUD();
+}
+
+function gainGold(amount) {
+  G.gold += amount;
+  G.goldEarned += amount;
+  showNotif(`+${amount}g`, 'xp-n');
+  updateHUD();
+}
+
+function takeDamage(amount, source) {
+  if (G.items.includes('shield')) {
+    const idx = G.items.indexOf('shield');
+    G.items.splice(idx, 1);
+    addLog(`🛡️ Shield Rune blocked the damage!`, 'item');
+    showNotif('BLOCKED!', 'heal-n');
+    updateHUD();
+    return;
+  }
+  G.hp = Math.max(0, G.hp - amount);
+  showNotif(`-${amount} HP`, 'dmg');
+  addLog(`💔 Took ${amount} damage from ${source || 'the enemy'}!`, 'dmg');
+  updateHUD();
+  if (G.hp <= 0) triggerDeath(`You were defeated by ${source || 'the dungeon'}.`);
+}
+
+function healPlayer(amount) {
+  const before = G.hp;
+  G.hp = Math.min(G.maxHp, G.hp + amount);
+  const healed = G.hp - before;
+  showNotif(`+${healed} HP`, 'heal-n');
+  addLog(`💚 Healed ${healed} HP`, 'item');
+  updateHUD();
+}
+
+function gainItem(id) {
+  G.items.push(id);
+  addLog(`🎒 Got: ${itemName(id)}`, 'item');
+  updateHUD();
+}
+
+function itemName(id) {
+  const map = { potion:'🧪 Potion', hint:'📜 Hint Scroll', skip:'🪨 Skip Stone', shield:'🛡️ Shield Rune', tome:'📚 XP Tome' };
+  return map[id] || id;
+}
+
+function useItem(id) {
+  const idx = G.items.indexOf(id);
+  if (idx === -1) return;
+  G.items.splice(idx, 1);
+  if (id === 'potion') { healPlayer(35); }
+  else if (id === 'hint') { G.hintsLeft++; useHint(); }
+  else if (id === 'tome') { gainXP(60); }
+  else if (id === 'shield') { G.items.push('shield'); addLog('🛡️ Shield equipped!','item'); }
+  else if (id === 'skip') { doSkip(); }
+  updateHUD();
+  if (G.state === 'combat') renderCombat(G.currentRoom);
+}
+
+function useHint() {
+  if (G.hintsLeft <= 0) {
+    addLog('No hints left this floor!', 'fail');
+    return;
+  }
+  G.hintsLeft--;
+  G.hintShown = true;
+  renderCombat(G.currentRoom);
+  addLog('💡 Hint revealed.', 'item');
+}
+
+function doSkip() {
+  if (!G.currentRoom) return;
+  G.currentRoom.cleared = true;
+  G.skipped++;
+  addLog('🪨 Skip Stone used — combat avoided.', 'item');
+  returnToDungeon();
+}
+
+function triggerDeath(msg) {
+  G.state = 'dead';
+  showScreen('death');
+  document.getElementById('death-msg').textContent = msg;
+  document.getElementById('death-stats').innerHTML = `
+    <div class="death-stat-row"><span class="lbl">Class</span><span class="val">${G.emoji} ${G.name}</span></div>
+    <div class="death-stat-row"><span class="lbl">Reached Floor</span><span class="val">${G.floor}</span></div>
+    <div class="death-stat-row"><span class="lbl">Level</span><span class="val">${G.level}</span></div>
+    <div class="death-stat-row"><span class="lbl">Challenges Solved</span><span class="val">${G.solved}</span></div>
+    <div class="death-stat-row"><span class="lbl">Wrong Answers</span><span class="val">${G.mistakes}</span></div>
+    <div class="death-stat-row"><span class="lbl">Gold Collected</span><span class="val">${G.goldEarned}g</span></div>
+  `;
+}
+
+function triggerVictory() {
+  G.state = 'victory';
+  showScreen('victory');
+  document.getElementById('victory-stats').innerHTML = `
+    <div class="death-stat-row"><span class="lbl">Class</span><span class="val">${G.emoji} ${G.name}</span></div>
+    <div class="death-stat-row"><span class="lbl">Final Level</span><span class="val">${G.level}</span></div>
+    <div class="death-stat-row"><span class="lbl">Challenges Solved</span><span class="val">${G.solved}</span></div>
+    <div class="death-stat-row"><span class="lbl">Wrong Answers</span><span class="val">${G.mistakes}</span></div>
+    <div class="death-stat-row"><span class="lbl">Gold Collected</span><span class="val">${G.goldEarned}g</span></div>
+    <div class="death-stat-row"><span class="lbl">Python Skills</span><span class="val" style="color:var(--gold)">MASTERED 🏆</span></div>
+  `;
+}
+
+// ============================================================
+// ░░░░░░░░░░  ROOM ACTIONS  ░░░░░░░░░░
+// ============================================================
+function enterRoom(idx) {
+  const room = G.rooms[idx];
+  if (room.cleared) return;
+  const finalRoomIdx = G.rooms.length - 1;
+  if (idx === finalRoomIdx && G.keys < G.keysNeeded) {
+    addLog(`🔒 Need ${G.keysNeeded} keys to unlock! (${G.keys}/${G.keysNeeded})`, 'fail');
+    return;
+  }
+
+  G.currentRoom = room;
+  G.currentRoom._idx = idx;
+
+  if (room.type === 'combat' || room.type === 'boss') {
+    const chal = CHALLENGES.find(c => c.id === room.chalId);
+    G.currentChal = chal;
+    G.combatAttempts = 0;
+    G.hintShown = false;
+    G.state = room.type === 'boss' ? 'boss_intro' : 'combat';
+    if (room.type === 'boss') renderBossIntro(room);
+    else renderCombat(room);
+    showScreen('game');
+  } else if (room.type === 'rest') {
+    G.state = 'rest';
+    renderRest();
+  } else if (room.type === 'treasure') {
+    G.state = 'treasure';
+    renderTreasure(room);
+  } else if (room.type === 'shop') {
+    G.state = 'shop';
+    renderShop();
+  } else if (room.type === 'exit') {
+    G.state = 'floor_complete';
+    renderFloorComplete();
+  }
+}
+
+function returnToDungeon() {
+  G.state = 'dungeon';
+  G.currentRoom = null;
+  G.currentChal = null;
+  renderDungeon();
+  destroyEditor();
+}
+
+async function runCode() {
+  const btn = document.getElementById('btn-run');
+  const code = editor ? editor.getValue() : '';
+  if (!code.trim()) return;
+  btn.disabled = true;
+  btn.textContent = '⏳ RUNNING...';
+  const panel = document.getElementById('output-panel');
+  panel.className = 'output-panel';
+  panel.innerHTML = '<div class="out-label">OUTPUT</div><div class="out-text">Running Python...</div>';
+  const result = await pyRun(code);
+  btn.disabled = false;
+  btn.textContent = '▶ RUN';
+  const text = result.output.trim();
+  const isErr = result.output.includes('Traceback') || result.output.includes('Error');
+  panel.innerHTML = `<div class="out-label">OUTPUT</div><div class="${isErr?'out-error':'out-text'}">${escHtml(text || '(no output)')}</div>`;
+}
+
+async function submitCode() {
+  const code = editor ? editor.getValue() : '';
+  if (!code.trim()) { addLog('Write some code first!', 'fail'); return; }
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.textContent = '⏳ CHECKING...';
+
+  const result = await pyRun(code);
+  const output = result.output;
+  const panel = document.getElementById('output-panel');
+  const isErr = output.includes('Traceback') || output.includes('Error');
+
+  if (isErr) {
+    panel.className = 'output-panel fail-flash';
+    panel.innerHTML = `<div class="out-label">OUTPUT — ERROR</div><div class="out-error">${escHtml(output.trim())}</div>`;
+    btn.disabled = false;
+    btn.textContent = '✓ SUBMIT';
+    G.mistakes++;
+    G.combatAttempts++;
+    const dmg = 12 + G.combatAttempts * 3;
+    takeDamage(dmg, G.currentChal.enemy);
+    addLog(`❌ Error in code — enemy attacks for ${dmg} dmg!`, 'fail');
+    updateAttempts();
+    return;
+  }
+
+  const correct = G.currentChal.check(output);
+  panel.className = `output-panel ${correct ? 'success-flash' : 'fail-flash'}`;
+
+  if (correct) {
+    panel.innerHTML = `<div class="out-label">OUTPUT — ✅ CORRECT!</div><div class="out-text">${escHtml(output.trim())}</div>`;
+    G.currentRoom.cleared = true;
+    G.solved++;
+    if (G.currentRoom.type !== 'boss') G.keys++;
+    const xpR = G.currentChal.xp - Math.min(G.combatAttempts * 5, G.currentChal.xp * 0.5);
+    gainXP(Math.round(xpR));
+    gainGold(G.currentChal.gold);
+    addLog(`✅ ${G.currentChal.enemy} DEFEATED!`, 'success');
+    if (G.currentRoom.type === 'boss') {
+      setTimeout(() => handleBossDefeat(), 800);
+    } else {
+      setTimeout(() => returnToDungeon(), 1200);
+    }
+  } else {
+    panel.innerHTML = `<div class="out-label">OUTPUT — ❌ WRONG</div><div class="out-text">${escHtml(output.trim() || '(no output)')}</div>`;
+    G.mistakes++;
+    G.combatAttempts++;
+    const dmg = 10 + G.combatAttempts * 4;
+    takeDamage(dmg, G.currentChal.enemy);
+    addLog(`❌ Wrong! Expected different output. Took ${dmg} dmg.`, 'fail');
+    updateAttempts();
+  }
+  btn.disabled = false;
+  btn.textContent = '✓ SUBMIT';
+  if (G.hp > 0) updateHUD();
+}
+
+function handleBossDefeat() {
+  if (G.floor === 10) {
+    addLog('🏆 THE FINAL BUG IS SLAIN! You are a Python Master!', 'lvl');
+    setTimeout(() => triggerVictory(), 600);
+  } else {
+    addLog(`👑 BOSS DEFEATED! Floor ${G.floor} conquered!`, 'lvl');
+    renderFloorComplete();
+  }
+}
+
+function nextFloor() {
+  if (G.floor >= 10) { triggerVictory(); return; }
+  G.floor++;
+  G.keys = 0;
+  G.keysNeeded = G.floor % 5 === 0 ? 3 : 2;
+  G.hintsLeft = G.hintsPerFloor;
+  G.skipsLeft = G.class === 'rogue' ? 1 : 0;
+  G.rooms = genFloor(G.floor);
+  G.state = 'dungeon';
+  addLog(`⬇ Descended to Floor ${G.floor}.`, 'sys');
+  renderDungeon();
+  updateHUD();
+}
+
+function updateAttempts() {
+  const el = document.getElementById('attempts-info');
+  if (el) {
+    el.innerHTML = `Wrong attempts: <span>${G.combatAttempts}</span> | Each mistake deals more damage`;
+  }
+}
+
+// ============================================================
+// ░░░░░░░░░░  RENDER FUNCTIONS  ░░░░░░░░░░
+// ============================================================
+function setContent(html) {
+  document.getElementById('content').innerHTML = html;
+}
+
+function renderDungeon() {
+  const isBoss = (G.floor === 5 || G.floor === 10);
+  const floorNames = {
+    1:'THE GOBLIN CAVES', 2:'THE SHADOWED HALLS', 3:'THE CRYSTAL CRYPTS',
+    4:'THE IRON FORTRESS', 5:'CHAMBER OF THE OVERLORD',
+    6:'THE TWISTED TUNNELS', 7:'THE FUNCTION FORGE', 8:'THE DICT DEPTHS',
+    9:'THE COMPREHENSION CATACOMBS', 10:'THE FINAL BUG LAIR'
+  };
+
+  let roomsHtml = '';
+  G.rooms.forEach((room, i) => {
+    const isFinal = i === G.rooms.length - 1;
+    const isLocked = isFinal && G.keys < G.keysNeeded && !room.cleared;
+    const cls = room.cleared ? 'cleared' : isLocked ? 'locked' : '';
+    const iconMap = { combat:'⚔️', boss:'👑', rest:'🏥', treasure:'💰', shop:'🛒', exit:'🚪' };
+    const labelMap = { combat:'⚔ COMBAT', boss:'👑 BOSS', rest:'🏥 REST', treasure:'💰 TREASURE', shop:'🛒 SHOP', exit:'🚪 EXIT' };
+    const descMap  = {
+      combat: room.enemy ? `Face ${room.emoji} ${room.enemy}` : 'A Python challenge awaits',
+      boss:   room.enemy ? `⚡ BOSS FIGHT: ${room.emoji} ${room.enemy}` : 'The boss awaits',
+      rest:   'Recover HP and catch your breath',
+      treasure:'A chest with an unknown item',
+      shop:   'Buy items with your gold',
+      exit:   `Descend to Floor ${G.floor+1}`,
+    };
+    const rewardMap = { combat:'+XP +Gold +🔑', boss:'+BIG XP +Gold + Victory', rest:'Restore HP', treasure:'Free item!', shop:'Spend gold', exit:'Next floor' };
+
+    roomsHtml += `
+      <div class="room-card ${cls}" onclick="${isLocked||room.cleared ? '' : `enterRoom(${i})`}">
+        <div class="room-icon">${iconMap[room.type]||'❓'}</div>
+        <div class="room-info">
+          <div class="room-type-label ${room.type}">${labelMap[room.type]||room.type.toUpperCase()}</div>
+          <div class="room-desc">${room.cleared ? '<em>Cleared</em>' : (isLocked ? `🔒 Locked — need ${G.keysNeeded} keys` : descMap[room.type]||'')}</div>
+          ${!room.cleared && !isLocked ? `<div class="room-reward">${rewardMap[room.type]||''}</div>` : ''}
+        </div>
+      </div>`;
+  });
+
+  // Key pips
+  let keyPips = '';
+  for (let k = 0; k < G.keysNeeded; k++) {
+    keyPips += `<span class="key-pip ${k < G.keys ? 'earned' : ''}"></span>`;
+  }
+
+  setContent(`
+    <div class="dungeon-wrap">
+      <div class="floor-banner">FLOOR ${G.floor} — ${floorNames[G.floor]||'THE DEEP'}</div>
+      <div class="floor-lore">${isBoss ? '⚠ A powerful presence lurks ahead...' : 'Choose your path wisely, adventurer.'}</div>
+      <div class="key-indicator">
+        🔑 Keys: ${G.keys}/${G.keysNeeded} needed to unlock exit &nbsp; ${keyPips}
+      </div>
+      <div class="rooms-grid">${roomsHtml}</div>
+      ${G.items.length > 0 ? `<div style="margin-top:16px;text-align:center;font-size:11px;color:var(--dim)">Inventory: click item buttons in the top bar to use them</div>` : ''}
+    </div>
+  `);
+}
+
+function renderCombat(room) {
+  destroyEditor();
+  const c = G.currentChal;
+  const hintsInfo = G.hintsLeft > 0
+    ? `💡 HINT (${G.hintsLeft} left)`
+    : G.items.includes('hint') ? '💡 USE SCROLL' : '💡 NO HINTS';
+  const hintDisabled = G.hintsLeft <= 0 && !G.items.includes('hint') ? 'disabled' : '';
+
+  setContent(`
+    <div class="combat-wrap">
+      <div class="enemy-card">
+        <div class="enemy-emoji-big">${c.emoji}</div>
+        <div>
+          <div class="enemy-name-big">${c.enemy}</div>
+          <div class="enemy-tier-badge">TIER ${c.tier === 99 ? 'BOSS' : c.tier} · FLOOR ${G.floor}</div>
+          <div class="enemy-quote">${c.quote}</div>
+        </div>
+      </div>
+
+      <div class="challenge-card">
+        <div class="challenge-title-bar">
+          <div class="challenge-badge">⚔ CHALLENGE</div>
+          <div class="challenge-title-text">${c.title}</div>
+        </div>
+        <div class="challenge-desc">${c.task}</div>
+        <div class="hint-box ${G.hintShown ? 'visible' : ''}" id="hint-box">
+          <div class="hint-label">💡 HINT</div>
+          <pre>${escHtml(c.hint)}</pre>
+        </div>
+      </div>
+
+      <div class="editor-wrap">
+        <div class="editor-header">
+          <div class="editor-dot r"></div>
+          <div class="editor-dot y"></div>
+          <div class="editor-dot g"></div>
+          <span class="editor-filename">solution.py</span>
+        </div>
+        <textarea id="code-input"></textarea>
+      </div>
+
+      <div class="output-panel" id="output-panel">
+        <div class="out-label">OUTPUT — press RUN to test</div>
+      </div>
+
+      <div class="combat-btns">
+        <button class="btn-run" id="btn-run" onclick="runCode()">▶ RUN</button>
+        <button class="btn-hint ${hintDisabled}" id="btn-hint" onclick="useHint()" ${hintDisabled}>
+          ${hintsInfo}
+        </button>
+        <button class="btn-submit" id="btn-submit" onclick="submitCode()">✓ SUBMIT</button>
+      </div>
+
+      <div class="attempts-bar" id="attempts-info">
+        Wrong attempts: <span>${G.combatAttempts}</span> | Each mistake deals more damage
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+        ${G.class === 'rogue' && G.skipsLeft > 0
+          ? `<button class="btn-action secondary" onclick="rougeSkip()">🪨 Skip (${G.skipsLeft} left)</button>`
+          : ''}
+        <button class="btn-action secondary" onclick="returnToDungeon()">↩ Flee (lose 15 HP)</button>
+      </div>
+    </div>
+  `);
+
+  // Init CodeMirror
+  editor = CodeMirror.fromTextArea(document.getElementById('code-input'), {
+    mode: 'python',
+    theme: 'dracula',
+    lineNumbers: true,
+    indentUnit: 4,
+    tabSize: 4,
+    indentWithTabs: false,
+    extraKeys: { Tab: cm => cm.replaceSelection('    ') },
+  });
+  editor.setValue(c.starter);
+  editor.focus();
+}
+
+function rougeSkip() {
+  if (G.class !== 'rogue' || G.skipsLeft <= 0) return;
+  G.skipsLeft--;
+  G.currentRoom.cleared = true;
+  G.skipped++;
+  addLog('🪨 Rogue skip used — slipped past the enemy!', 'item');
+  returnToDungeon();
+}
+
+function renderBossIntro(room) {
+  const c = G.currentChal;
+  setContent(`
+    <div class="boss-intro">
+      <span class="boss-emoji-huge">${c.emoji}</span>
+      <div class="boss-title">⚡ ${c.enemy} ⚡</div>
+      <div class="boss-lore">
+        The ground trembles. The air crackles with syntax errors.<br>
+        Before you stands the boss of Floor ${G.floor}.<br><br>
+        ${c.quote}
+      </div>
+      <button class="btn-fight" onclick="startBossCombat()">⚔ FACE THE BOSS ⚔</button>
+    </div>
+  `);
+}
+
+function startBossCombat() {
+  G.state = 'combat';
+  renderCombat(G.currentRoom);
+}
+
+function renderRest() {
+  const healAmt = Math.round(G.maxHp * 0.4);
+  setContent(`
+    <div class="room-screen">
+      <div class="room-screen-icon">🏥</div>
+      <div class="room-screen-title">REST ALCOVE</div>
+      <div class="room-screen-desc">
+        You find a dim alcove with a crackling fire.<br>
+        The warmth restores your strength.<br><br>
+        Recover <strong style="color:var(--green)">${healAmt} HP</strong>.
+      </div>
+      <div class="room-actions">
+        <button class="btn-action" onclick="doRest(${healAmt})">💚 REST (+${healAmt} HP)</button>
+        <button class="btn-action secondary" onclick="returnToDungeon()">↩ Leave</button>
+      </div>
+    </div>
+  `);
+}
+
+function doRest(amount) {
+  healPlayer(amount);
+  G.currentRoom.cleared = true;
+  returnToDungeon();
+}
+
+function renderTreasure(room) {
+  const item = room.item;
+  const itemDesc = { potion:'🧪 Health Potion — restores 35 HP', hint:'📜 Hint Scroll — reveals a hint in combat', tome:'📚 XP Tome — grants 60 XP instantly', shield:'🛡️ Shield Rune — blocks the next damage hit', skip:'🪨 Skip Stone — skip one combat room' };
+  setContent(`
+    <div class="room-screen">
+      <div class="room-screen-icon">💰</div>
+      <div class="room-screen-title">TREASURE CHEST</div>
+      <div class="room-screen-desc">
+        A dusty chest catches your eye.<br>
+        Inside you find:<br><br>
+        <strong style="color:var(--gold);font-size:16px">${itemDesc[item] || item}</strong>
+      </div>
+      <div class="room-actions">
+        <button class="btn-action" onclick="pickUpTreasure('${item}')">🎒 PICK UP</button>
+        <button class="btn-action secondary" onclick="leaveTreasure()">↩ Leave it</button>
+      </div>
+    </div>
+  `);
+}
+
+function pickUpTreasure(item) {
+  if (item === 'tome') {
+    gainXP(60);
+    addLog('📚 XP Tome: gained 60 XP!', 'loot');
+  } else {
+    gainItem(item);
+  }
+  G.currentRoom.cleared = true;
+  returnToDungeon();
+}
+
+function leaveTreasure() {
+  G.currentRoom.cleared = true;
+  addLog("You left the treasure behind.", 'sys');
+  returnToDungeon();
+}
+
+function renderShop() {
+  let shopHtml = '<div class="shop-grid">';
+  SHOP_ITEMS.forEach(item => {
+    const cantAfford = G.gold < item.cost;
+    shopHtml += `
+      <div class="shop-item ${cantAfford ? 'cant-afford' : ''}" onclick="${cantAfford ? '' : `buyItem('${item.id}')`}">
+        <div class="shop-item-name">${item.name}</div>
+        <div class="shop-item-desc">${item.desc}</div>
+        <div class="shop-item-price">💰 ${item.cost}g ${cantAfford ? '(not enough)' : ''}</div>
+      </div>`;
+  });
+  shopHtml += '</div>';
+  setContent(`
+    <div class="room-screen" style="text-align:left;max-width:640px">
+      <div style="text-align:center">
+        <div class="room-screen-icon">🛒</div>
+        <div class="room-screen-title">THE DUNGEON SHOP</div>
+        <div class="room-screen-desc" style="margin-bottom:16px">
+          A mysterious merchant materializes from the shadows.<br>
+          <em style="color:var(--dim)">"Gold for power, friend. No refunds."</em><br>
+          <strong style="color:var(--gold)">Your gold: ${G.gold}g</strong>
+        </div>
+      </div>
+      ${shopHtml}
+      <div class="room-actions">
+        <button class="btn-action secondary" onclick="leaveShop()">↩ Leave Shop</button>
+      </div>
+    </div>
+  `);
+}
+
+function buyItem(id) {
+  const item = SHOP_ITEMS.find(i => i.id === id);
+  if (!item || G.gold < item.cost) return;
+  G.gold -= item.cost;
+  if (id === 'tome') {
+    gainXP(60);
+    addLog('📚 XP Tome consumed!', 'loot');
+  } else {
+    gainItem(id);
+  }
+  addLog(`🛒 Bought ${item.name} for ${item.cost}g`, 'item');
+  updateHUD();
+  renderShop(); // refresh prices
+}
+
+function leaveShop() {
+  G.currentRoom.cleared = true;
+  returnToDungeon();
+}
+
+function renderFloorComplete() {
+  const lesson = FLOOR_LESSONS[G.floor] || { topic:'Python', text:'Keep coding!' };
+  const isBoss = (G.floor === 5 || G.floor === 10);
+  setContent(`
+    <div class="floor-complete">
+      <div class="fc-title">${isBoss ? '👑 BOSS DEFEATED!' : '⬇ FLOOR CLEARED!'}</div>
+      <div class="fc-stats">
+        <div class="fc-stat-row"><span class="lbl">Floor ${G.floor} Complete</span><span class="val">✅</span></div>
+        <div class="fc-stat-row"><span class="lbl">Challenges Solved</span><span class="val">${G.solved}</span></div>
+        <div class="fc-stat-row"><span class="lbl">Current Level</span><span class="val">${G.level}</span></div>
+        <div class="fc-stat-row"><span class="lbl">HP Remaining</span><span class="val" style="color:var(--green)">${G.hp}/${G.maxHp}</span></div>
+        <div class="fc-stat-row"><span class="lbl">Gold</span><span class="val" style="color:var(--gold)">${G.gold}g</span></div>
+      </div>
+      <div class="lesson-box">
+        <div class="lesson-label">// PYTHON LESSON LEARNED — ${lesson.topic}</div>
+        <div class="lesson-text">${lesson.text}</div>
+      </div>
+      ${G.floor < 10 ? `<button class="btn-action" onclick="nextFloor()">⬇ DESCEND TO FLOOR ${G.floor+1}</button>` : ''}
+    </div>
+  `);
+}
+
+// ============================================================
+// ░░░░░░░░░░  UI HELPERS  ░░░░░░░░░░
+// ============================================================
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(`screen-${name}`);
+  if (el) el.classList.add('active');
+}
+
+function showTitle() {
+  G = null;
+  destroyEditor();
+  showScreen('title');
+}
+
+function showClassSelect() {
+  const cards = document.getElementById('class-cards');
+  cards.innerHTML = Object.values(CLASSES).map(c => `
+    <div class="class-card" onclick="startGame('${c.id}')">
+      <span class="class-emoji">${c.emoji}</span>
+      <div class="class-name">${c.name}</div>
+      <div class="class-desc">${c.desc}</div>
+      <div class="class-stats">
+        ${Object.entries(c.stats).map(([k,v]) => `<div class="class-stat"><span>${k}</span><span>${v}</span></div>`).join('')}
+      </div>
+    </div>
+  `).join('');
+  showScreen('classselect');
+}
+
+function startGame(cls) {
+  newGame(cls);
+  showScreen('game');
+  updateHUD();
+  renderDungeon();
+  addLog(`${G.emoji} ${G.name} enters the dungeon!`, 'sys');
+  addLog('Tip: RUN tests code, SUBMIT is official.', 'sys');
+}
+
+function updateHUD() {
+  if (!G) return;
+  document.getElementById('hud-name').textContent = `${G.emoji} ${G.name.toUpperCase()}`;
+  document.getElementById('hud-hp').textContent = `${G.hp}/${G.maxHp}`;
+  document.getElementById('hud-hp-bar').style.width = `${(G.hp/G.maxHp)*100}%`;
+  const hpBar = document.getElementById('hud-hp-bar');
+  const pct = G.hp / G.maxHp;
+  hpBar.style.background = pct > 0.5 ? 'var(--green)' : pct > 0.25 ? '#f0a030' : 'var(--red)';
+  document.getElementById('hud-lvl').textContent = G.level;
+  const nextXP = xpForLevel(G.level + 1);
+  const curXP  = xpForLevel(G.level);
+  const pctXP  = nextXP > curXP ? Math.min(100, ((G.xp - curXP) / (nextXP - curXP)) * 100) : 100;
+  document.getElementById('hud-xp').textContent = G.xp;
+  document.getElementById('hud-xp-bar').style.width = `${pctXP}%`;
+  document.getElementById('hud-floor').textContent = G.floor;
+  document.getElementById('hud-gold').textContent = G.gold;
+
+  // Items
+  const itemsEl = document.getElementById('hud-items');
+  const counts = {};
+  G.items.forEach(id => { counts[id] = (counts[id]||0)+1; });
+  itemsEl.innerHTML = Object.entries(counts).map(([id, ct]) =>
+    `<span class="item-chip" onclick="useItemFromHUD('${id}')" title="Click to use: ${itemName(id)}">${itemName(id)}${ct>1?` ×${ct}`:''}</span>`
+  ).join('');
+}
+
+function useItemFromHUD(id) {
+  if (G.state === 'combat') {
+    if (id === 'potion') useItem('potion');
+    else if (id === 'hint') useItem('hint');
+    else if (id === 'skip') useItem('skip');
+    else if (id === 'shield') { addLog('🛡️ Shield Rune ready — will block next hit.','item'); }
+    else if (id === 'tome') useItem('tome');
+  } else {
+    if (id === 'potion') useItem('potion');
+    else if (id === 'tome') useItem('tome');
+    else if (id === 'shield') { addLog('🛡️ Shield ready — will block next combat hit.','item'); }
+    else { addLog(`${itemName(id)} can only be used in combat.`, 'sys'); }
+  }
+}
+
+function addLog(text, type) {
+  const el = document.getElementById('log-entries');
+  if (!el) return;
+  const div = document.createElement('div');
+  div.className = `log-entry ${type || 'sys'}`;
+  div.textContent = text;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+  // Keep log manageable
+  while (el.children.length > 80) el.removeChild(el.firstChild);
+}
+
+function showNotif(text, type) {
+  const wrap = document.getElementById('notif-wrap');
+  const div = document.createElement('div');
+  div.className = `notif ${type}`;
+  div.textContent = text;
+  wrap.appendChild(div);
+  setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 2700);
+}
+
+function destroyEditor() {
+  if (editor) {
+    try { editor.toTextArea(); } catch(e) {}
+    editor = null;
+  }
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+// Flee combat
+const origReturnToDungeon = returnToDungeon;
+window.returnToDungeon = function() {
+  if (G && G.state === 'combat') {
+    takeDamage(15, 'fleeing');
+    addLog('💨 You flee the combat! -15 HP', 'dmg');
+  }
+  origReturnToDungeon();
+};
+
+// ============================================================
+// ░░░░░░░░░░  INIT  ░░░░░░░░░░
+// ============================================================
+window.addEventListener('load', async () => {
+  const bar = document.getElementById('load-bar');
+  const msg = document.getElementById('load-msg');
+
+  msg.textContent = 'Summoning the Python runtime (Pyodide)...';
+  bar.style.width = '15%';
+
+  try {
+    pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.24.1/full/' });
+    bar.style.width = '80%';
+    msg.textContent = 'Warming up the dungeon...';
+    // Warm up
+    await pyodide.runPythonAsync('print("ready")');
+    bar.style.width = '100%';
+    msg.textContent = 'Python is ready! Entering dungeon...';
+  } catch(e) {
+    msg.textContent = 'Failed to load Python. Check your connection and reload.';
+    console.error(e);
+    return;
+  }
+
+  setTimeout(() => showScreen('title'), 600);
+});
+</script>
+</body>
+</html>
